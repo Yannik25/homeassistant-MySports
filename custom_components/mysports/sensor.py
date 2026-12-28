@@ -60,6 +60,11 @@ class MySportsUtilizationSensor(MySportsCoordinatorEntity, SensorEntity):
         return int(count) if count is not None else None
 
     @property
+    def native_unit_of_measurement(self):
+        studio_data = self.coordinator.get_studio_data(self.studio_id)
+        return "%" if studio_data and studio_data.get("is_percentage") else None
+
+    @property
     def extra_state_attributes(self):
         studio_data = self.coordinator.get_studio_data(self.studio_id)
         if not studio_data:
@@ -80,4 +85,4 @@ class MySportsUtilizationSensor(MySportsCoordinatorEntity, SensorEntity):
     @property
     def available(self):
         studio_data = self.coordinator.get_studio_data(self.studio_id)
-        return studio_data.get("active_checkins") is not None if studio_data else False
+        return studio_data.get("available", False) if studio_data else False
