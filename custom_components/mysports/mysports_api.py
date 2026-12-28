@@ -11,6 +11,9 @@ import logging
 
 _LOGGER = logging.getLogger(__name__)
 
+# The courses endpoint answers HTTP 400 when a request spans more calendar days
+MAX_COURSE_DAYS_PER_REQUEST = 14
+
 
 class MySportsAuthError(Exception):
     """Raised when authentication fails permanently (invalid credentials)."""
@@ -374,6 +377,9 @@ class MySportsAPI:
         """
         Fetch courses for given time range and organization units.
 
+        The API limits the range of a single request, so longer ranges are
+        fetched in consecutive, non-overlapping blocks.
+
         Args:
             start_date: Start date (inclusive)
             end_date: End date (inclusive)
@@ -388,6 +394,24 @@ class MySportsAPI:
         """
         self._ensure_authenticated()
 
+        courses: List[Dict[str, Any]] = []
+        block_start = start_date
+        while block_start.date() <= end_date.date():
+            block_end = min(
+                block_start + timedelta(days=MAX_COURSE_DAYS_PER_REQUEST - 1),
+                end_date,
+            )
+            courses.extend(
+                self._get_courses_block(block_start, block_end, organization_unit_ids)
+            )
+            block_start = block_end + timedelta(days=1)
+
+        return courses
+
+    def _get_courses_block(
+        self, start_date: datetime, end_date: datetime, organization_unit_ids: List[int]
+    ) -> List[Dict[str, Any]]:
+        """Fetch courses for a range the API accepts in a single request."""
         start_str = start_date.strftime("%Y-%m-%d")
         end_str = end_date.strftime("%Y-%m-%d")
 
