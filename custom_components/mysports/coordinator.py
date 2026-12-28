@@ -92,6 +92,11 @@ class MySportsCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             logo_url = studio.get("logo_url")
             try:
                 active_count = self.api.get_utilization(studio_id)
+                is_percentage = False
+                if active_count is None:
+                    is_percentage, active_count = (
+                        self.api.get_current_utilization_percentage(studio_id)
+                    )
                 result["studios"][studio_id] = {
                     "id": studio_id,
                     "name": studio_name,
@@ -100,7 +105,8 @@ class MySportsCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "active_checkins": (
                         active_count if active_count is not None else None
                     ),
-                    "available": active_count is not None,
+                    "is_percentage": is_percentage,
+                    "available": is_percentage or active_count is not None,
                 }
             except MySportsAuthError as e:
                 _LOGGER.error("Permanent authentication error: %s", e)

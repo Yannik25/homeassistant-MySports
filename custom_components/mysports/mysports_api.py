@@ -11,6 +11,9 @@ import logging
 
 _LOGGER = logging.getLogger(__name__)
 
+# The courses endpoint answers HTTP 400 when a request spans more calendar days
+MAX_COURSE_DAYS_PER_REQUEST = 14
+
 
 class MySportsAuthError(Exception):
     """Raised when authentication fails permanently (invalid credentials)."""
@@ -327,6 +330,39 @@ class MySportsAPI:
             _LOGGER.error("Failed to parse utilization data: %s", e)
             return None
 
+    def get_current_utilization_percentage(
+        self, studio_id: int
+    ) -> tuple[bool, Optional[int]]:
+        """
+        Get the utilization in percent for the current time slot.
+
+        Some studios publish no check-in count, only percentages per time slot.
+
+        Returns:
+            (published, percentage): published is False if the studio has no
+            percentages, percentage is None if no slot is current (e.g. closed)
+
+        Raises:
+            MySportsConnectionError: When network issues occur
+        """
+        url = f"{self.base_url}/nox/v1/studios/{studio_id}/utilization/v2/today"
+        response = self._make_request("GET", url)
+
+        if response is None:
+            raise MySportsConnectionError("No response when fetching utilization")
+        if response.status_code != 200:
+            return False, None
+
+        try:
+            slots = response.json()
+            if not isinstance(slots, list) or not slots:
+                return False, None
+            current = next((s for s in slots if s.get("current")), None)
+            return True, current.get("percentage") if current else None
+        except (AttributeError, ValueError) as e:
+            _LOGGER.error("Failed to parse utilization percentages: %s", e)
+            return False, None
+
     def get_primary_studio_utilization(self) -> Optional[int]:
         """
         Get utilization for primary studio
@@ -374,6 +410,9 @@ class MySportsAPI:
         """
         Fetch courses for given time range and organization units.
 
+        The API limits the range of a single request, so longer ranges are
+        fetched in consecutive, non-overlapping blocks.
+
         Args:
             start_date: Start date (inclusive)
             end_date: End date (inclusive)
@@ -388,6 +427,24 @@ class MySportsAPI:
         """
         self._ensure_authenticated()
 
+        courses: List[Dict[str, Any]] = []
+        block_start = start_date
+        while block_start.date() <= end_date.date():
+            block_end = min(
+                block_start + timedelta(days=MAX_COURSE_DAYS_PER_REQUEST - 1),
+                end_date,
+            )
+            courses.extend(
+                self._get_courses_block(block_start, block_end, organization_unit_ids)
+            )
+            block_start = block_end + timedelta(days=1)
+
+        return courses
+
+    def _get_courses_block(
+        self, start_date: datetime, end_date: datetime, organization_unit_ids: List[int]
+    ) -> List[Dict[str, Any]]:
+        """Fetch courses for a range the API accepts in a single request."""
         start_str = start_date.strftime("%Y-%m-%d")
         end_str = end_date.strftime("%Y-%m-%d")
 
