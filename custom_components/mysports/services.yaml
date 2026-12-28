@@ -1,0 +1,24 @@
+book_course:
+  fields:
+    course_name:
+      required: true
+      example: "Pilates"
+      selector:
+        text:
+    start:
+      required: true
+      example: "2026-01-01 09:00:00"
+      selector:
+        datetime:
+    studio_id:
+      required: false
+      selector:
+        number:
+          mode: box
+          min: 1
+          max: 9999999999
+    waiting_list:
+      required: false
+      default: false
+      selector:
+        boolean:

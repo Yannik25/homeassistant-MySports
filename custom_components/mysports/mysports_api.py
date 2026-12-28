@@ -27,6 +27,12 @@ class MySportsConnectionError(Exception):
     pass
 
 
+class MySportsBookingError(Exception):
+    """Raised when MySports rejects a booking."""
+
+    pass
+
+
 class MySportsAPI:
     """API Wrapper for MySports Platform"""
 
@@ -504,6 +510,48 @@ class MySportsAPI:
         except ValueError as e:
             _LOGGER.error("Failed to parse courses JSON: %s", e)
             return []
+
+    def book_course_appointment(
+        self, appointment_id: int, status: str, tenant: Optional[str] = None
+    ) -> None:
+        """
+        Book a course appointment or join its waiting list.
+
+        The request is sent exactly once: retrying a booking whose answer got
+        lost could act on it twice. Callers check the course afterwards.
+
+        Args:
+            appointment_id: ID of the course appointment
+            status: "BOOKED" or "WAITING_LIST"
+            tenant: Tenant of the studio
+
+        Raises:
+            MySportsAuthError: When authentication fails permanently
+            MySportsConnectionError: When no answer arrives
+            MySportsBookingError: When MySports rejects the booking
+        """
+        self._ensure_authenticated()
+
+        try:
+            response = self.session.post(
+                f"{self.base_url}/nox/v1/calendar/bookcourse",
+                json={
+                    "courseAppointmentId": appointment_id,
+                    "expectedCustomerStatus": status,
+                },
+                headers={"X-Tenant": tenant} if tenant else None,
+                timeout=30,
+            )
+        except requests.RequestException as e:
+            raise MySportsConnectionError(f"Network error while booking: {e}") from e
+
+        if response.status_code == 401:
+            self.is_authenticated = False
+            raise MySportsAuthError("Not authorized to book")
+        if not 200 <= response.status_code < 300:
+            raise MySportsBookingError(
+                f"HTTP {response.status_code}: {response.text[:300]}"
+            )
 
     def logout(self) -> None:
         """Clear session and reset authentication"""

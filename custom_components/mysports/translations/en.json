@@ -59,5 +59,29 @@
                 "name": "Courses"
             }
         }
+    },
+    "services": {
+        "book_course": {
+            "name": "Book course",
+            "description": "Books a course at your studio.",
+            "fields": {
+                "course_name": {
+                    "name": "Course name",
+                    "description": "Name of the course, as shown in the calendar."
+                },
+                "start": {
+                    "name": "Start",
+                    "description": "Start of the course."
+                },
+                "studio_id": {
+                    "name": "Studio ID",
+                    "description": "Only needed with several studios. Default: primary studio."
+                },
+                "waiting_list": {
+                    "name": "Waiting list",
+                    "description": "Join the waiting list if the course is full."
+                }
+            }
+        }
     }
 }
