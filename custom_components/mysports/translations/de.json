@@ -59,5 +59,29 @@
                 "name": "Kurse"
             }
         }
+    },
+    "services": {
+        "book_course": {
+            "name": "Kurs buchen",
+            "description": "Bucht einen Kurs in deinem Studio.",
+            "fields": {
+                "course_name": {
+                    "name": "Kursname",
+                    "description": "Name des Kurses wie im Kalender."
+                },
+                "start": {
+                    "name": "Beginn",
+                    "description": "Beginn des Kurses."
+                },
+                "studio_id": {
+                    "name": "Studio-ID",
+                    "description": "Nur bei mehreren Studios nötig. Standard: Hauptstudio."
+                },
+                "waiting_list": {
+                    "name": "Warteliste",
+                    "description": "Bei vollem Kurs auf die Warteliste setzen."
+                }
+            }
+        }
     }
 }
