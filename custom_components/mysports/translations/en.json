@@ -45,6 +45,11 @@
         }
     },
     "entity": {
+        "calendar": {
+            "bookings_calendar": {
+                "name": "My bookings"
+            }
+        },
         "sensor": {
             "studio_utilization": {
                 "name": "Utilization",

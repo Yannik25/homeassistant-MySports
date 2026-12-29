@@ -13,7 +13,11 @@ from homeassistant.helpers.typing import ConfigType
 
 from .booking import async_setup_services
 from .const import DOMAIN, PLATFORMS
-from .coordinator import MySportsCoordinator, MySportsCoursesCoordinator
+from .coordinator import (
+    MySportsBookingsCoordinator,
+    MySportsCoordinator,
+    MySportsCoursesCoordinator,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,6 +45,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await courses_coordinator.async_refresh()
 
     entry.runtime_data.courses_coordinator = courses_coordinator
+
+    bookings_coordinator = MySportsBookingsCoordinator(
+        hass, entry, coordinator.api, coordinator.get_all_studios()
+    )
+    await bookings_coordinator.async_refresh()
+    entry.runtime_data.bookings_coordinator = bookings_coordinator
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 

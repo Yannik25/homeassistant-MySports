@@ -16,6 +16,8 @@ from .const import (
     CONF_CALENDAR_SCAN_INTERVAL,
     CALENDAR_DAYS_PAST,
     CALENDAR_DAYS_FUTURE,
+    BOOKINGS_SCAN_INTERVAL,
+    BOOKINGS_DAYS_FUTURE,
 )
 
 if TYPE_CHECKING:
@@ -203,15 +205,20 @@ class MySportsCoursesCoordinator(DataUpdateCoordinator[List[dict]]):
             always_update=False,
         )
 
+    def _date_range(self) -> tuple[datetime, datetime]:
+        """Return the days to fetch."""
+        today = datetime.now()
+        return (
+            today - timedelta(days=CALENDAR_DAYS_PAST),
+            today + timedelta(days=CALENDAR_DAYS_FUTURE),
+        )
+
     async def _async_update_data(self) -> List[dict]:
         """Fetch courses for all studios."""
         if not self.studios:
             return []
 
-        # Calculate date range: from CALENDAR_DAYS_PAST days ago to CALENDAR_DAYS_FUTURE days in future
-        today = datetime.now()
-        start_date = today - timedelta(days=CALENDAR_DAYS_PAST)
-        end_date = today + timedelta(days=CALENDAR_DAYS_FUTURE)
+        start_date, end_date = self._date_range()
 
         # Collect all organization unit IDs from studios
         org_unit_ids = [studio["id"] for studio in self.studios if studio.get("id")]
@@ -235,3 +242,22 @@ class MySportsCoursesCoordinator(DataUpdateCoordinator[List[dict]]):
     def get_all_courses(self) -> List[dict]:
         """Return the latest course data."""
         return self.data if self.data else []
+
+
+class MySportsBookingsCoordinator(MySportsCoursesCoordinator):
+    """Coordinator for the courses the user has booked."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        api: MySportsAPI,
+        studios: list[dict],
+    ) -> None:
+        super().__init__(hass, entry, api, studios)
+        self.name = "MySports Bookings"
+        self.update_interval = timedelta(minutes=BOOKINGS_SCAN_INTERVAL)
+
+    def _date_range(self) -> tuple[datetime, datetime]:
+        today = datetime.now()
+        return today, today + timedelta(days=BOOKINGS_DAYS_FUTURE)

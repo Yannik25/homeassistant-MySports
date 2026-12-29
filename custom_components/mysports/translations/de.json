@@ -45,6 +45,11 @@
         }
     },
     "entity": {
+        "calendar": {
+            "bookings_calendar": {
+                "name": "Meine Buchungen"
+            }
+        },
         "sensor": {
             "studio_utilization": {
                 "name": "Auslastung",
