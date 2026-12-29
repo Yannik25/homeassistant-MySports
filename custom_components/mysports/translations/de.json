@@ -55,6 +55,9 @@
             }
         },
         "calendar": {
+            "bookings_calendar": {
+                "name": "Meine Buchungen"
+            },
             "courses_calendar": {
                 "name": "Kurse"
             }

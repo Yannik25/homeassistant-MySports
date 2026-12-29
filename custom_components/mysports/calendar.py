@@ -43,8 +43,20 @@ async def async_setup_entry(
                 )
             )
 
+    entities += [
+        MySportsBookingCalendar(
+            entry.runtime_data.bookings_coordinator,
+            entry,
+            studio["id"],
+            studio["name"],
+            studio.get("primary", False),
+        )
+        for studio in coordinator.studios
+        if studio.get("id") and studio.get("name")
+    ]
+
     async_add_entities(entities)
-    _LOGGER.info("Added %d MySports course calendars", len(entities))
+    _LOGGER.info("Added %d MySports calendars", len(entities))
 
 
 class MySportsCourseCalendar(
@@ -90,6 +102,16 @@ class MySportsCourseCalendar(
         events = self._get_events(dt_util.now(), dt_util.now() + timedelta(days=365))
         return events[0] if events else None
 
+    def _include(self, slot: dict) -> bool:
+        """Return whether a slot belongs into this calendar."""
+        return True
+
+    def _summary(self, course_name: str, slot: dict) -> str:
+        return course_name
+
+    def _description(self, course: dict, slot: dict) -> str:
+        return f"Bookable: {'Yes' if course.get('bookable', False) else 'No'}"
+
     async def async_get_events(
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
     ) -> List[CalendarEvent]:
@@ -122,7 +144,7 @@ class MySportsCourseCalendar(
             for slot in slots:
                 # Nur Slots für dieses Studio
                 studio = slot.get("studio", {})
-                if studio.get("id") != self._studio_id:
+                if studio.get("id") != self._studio_id or not self._include(slot):
                     continue
 
                 start_str = slot.get("startDateTime")
@@ -171,17 +193,41 @@ class MySportsCourseCalendar(
                         location_parts.append(city)
                 location = " ".join(location_parts) if location_parts else None
 
-                bookable = course.get("bookable", False)
-                description = f"Bookable: {'Yes' if bookable else 'No'}"
-
                 event = CalendarEvent(
-                    summary=course_name,
+                    summary=self._summary(course_name, slot),
                     start=start_utc,
                     end=end_utc,
                     location=location,
-                    description=description,
+                    description=self._description(course, slot),
                 )
                 events.append(event)
 
         events.sort(key=lambda e: e.start)
         return events
+
+
+class MySportsBookingCalendar(MySportsCourseCalendar):
+    """Calendar with the courses the user booked or is waiting for."""
+
+    _attr_icon = "mdi:calendar-check"
+
+    def __init__(self, coordinator, entry, studio_id, studio_name, is_primary=False):
+        super().__init__(
+            coordinator, entry, studio_id, studio_name, is_primary
+        )
+        self._attr_unique_id = f"{entry.data.get('username')}_{studio_id}_bookings"
+        self._attr_translation_key = "bookings_calendar"
+        del self._attr_name
+
+    def _include(self, slot: dict) -> bool:
+        return bool(slot.get("alreadyBooked") or slot.get("onWaitingList"))
+
+    def _summary(self, course_name: str, slot: dict) -> str:
+        if slot.get("alreadyBooked"):
+            return course_name
+        return f"{course_name} (Warteliste)"
+
+    def _description(self, course: dict, slot: dict) -> str:
+        if course.get("appointmentStatus") == "CANCELED":
+            return "Abgesagt"
+        return "Gebucht" if slot.get("alreadyBooked") else "Warteliste"

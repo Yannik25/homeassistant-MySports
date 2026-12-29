@@ -165,6 +165,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
             except (MySportsAuthError, MySportsConnectionError) as err:
                 raise HomeAssistantError(f"MySports: {err}") from err
         _LOGGER.info("Course booking: %s", result)
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if entry.state is ConfigEntryState.LOADED:
+                await entry.runtime_data.bookings_coordinator.async_request_refresh()
         return result
 
     hass.services.async_register(
